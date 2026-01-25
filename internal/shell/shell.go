@@ -16,14 +16,11 @@ import (
 )
 
 // Run starts the main shell loop.
-// It uses a powerful readline library to provide history and editing capabilities.
-// So cool. So sexy.
+// It uses a powerful readline library and a stateful, embedded Monkey interpreter.
 func Run() {
-	// Get the config directory for storing history.
-	// This makes our shell play nice with the user's system.
+	// --- Readline and History Setup ---
 	configDir, err := config.GetConfigDir()
 	if err != nil {
-		// Not a fatal error, we can still run without history persistence.
 		fmt.Fprintf(os.Stderr, "Warning: could not create config directory for history: %v\n", err)
 	}
 	historyFile := ""
@@ -31,62 +28,72 @@ func Run() {
 		historyFile = filepath.Join(configDir, "history")
 	}
 
-	// Configure our sexy readline instance.
 	rl, err := readline.NewEx(&readline.Config{
-		Prompt:          "🐒> ",
-		HistoryFile:     historyFile,
-		InterruptPrompt: "^C",
-		EOFPrompt:       "exit",
-		// Auto-completion feature could be added here later for extra sexiness.
+		Prompt:            "🐒> ",
+		HistoryFile:       historyFile,
+		InterruptPrompt:   "^C",
+		EOFPrompt:         "exit",
 		HistorySearchFold: true,
 	})
 	if err != nil {
-		// If readline fails, we can't really run a cool shell.
 		panic(err)
 	}
-	defer rl.Close() // Clean up on exit.
+	defer rl.Close()
 
-	fmt.Println("Welcome to ExShell. The shell that's cooler than a polar bear's toenails.")
-	fmt.Println("Use arrow keys to navigate history. Press Ctrl+D or type 'exit' to quit.")
+	// --- Stateful Interpreter and Startup Script ---
+	// Create a single, persistent Monkey environment for the entire session.
+	executor := monkey.NewExecutor()
 
+	// Look for and run the user's startup script.
+	if configDir != "" {
+		initScriptPath := filepath.Join(configDir, "init.monkey")
+		if _, err := os.Stat(initScriptPath); err == nil {
+			// The init.monkey file exists, so let's execute it.
+			content, readErr := os.ReadFile(initScriptPath)
+			if readErr != nil {
+				fmt.Fprintf(os.Stderr, "Error reading startup script %s: %v\n", initScriptPath, readErr)
+			} else {
+				// Execute the script and print any output it generates (e.g., welcome messages).
+				output, _ := executor.Execute(string(content))
+				if output != "" {
+					fmt.Println(output)
+				}
+			}
+		}
+	}
+
+	fmt.Println("Welcome to ExShell. Use arrow keys for history. Type 'exit' to quit.")
+
+	// --- Main REPL Loop ---
 	for {
-		// Read a line of input from the user.
 		line, err := rl.Readline()
-
 		if err == readline.ErrInterrupt {
-			// User pressed Ctrl+C. In a real shell, this might cancel a running command.
-			// For now, we just give them a new prompt.
 			continue
 		} else if err == io.EOF {
-			// User pressed Ctrl+D, which means they want to exit.
 			break
 		}
 
-		// Trim whitespace and check for the exit command.
 		line = strings.TrimSpace(line)
 		if line == "exit" {
 			break
 		}
-		
 		if line == "" {
-		    continue
+			continue
 		}
 
-		// Execute the command using our Monkey interpreter wrapper.
-		output, err := monkey.Execute(line)
+		// Execute the command using the PERSISTENT Monkey interpreter.
+		output, err := executor.Execute(line)
+		if err != nil {
+			// This error is from our Go code, not the Monkey interpreter itself.
+			// It's unlikely to happen but we log it just in case.
+			fmt.Fprintf(os.Stderr, "[DEBUG] Go execution error: %v\n", err)
+		}
 
-		// The output from monkey.Execute contains both stdout and stderr from the interpreter.
-		// It's important to show this to the user, regardless of the error status.
+		// The output from the interpreter contains both results and errors, so we always print it.
 		if output != "" {
 			fmt.Println(output)
 		}
-
-		if err != nil {
-			// The 'err' here is from Go's 'os/exec' package if the command fails to run.
-			// The actual Monkey language error is in the 'output' above.
-			// We can log this for debugging if needed, but it's not usually user-facing.
-			// fmt.Fprintf(os.Stderr, "[DEBUG] Go execution error: %v\n", err)
-		}
 	}
+
 	fmt.Println("Goodbye, space cowboy...")
 }
