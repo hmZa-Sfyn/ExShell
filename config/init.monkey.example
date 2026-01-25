@@ -1,0 +1,25 @@
+// Welcome to your ExShell startup script!
+//
+// This file is automatically executed when ExShell starts.
+// You can define custom variables and functions here to personalize your shell.
+//
+// To use this, rename it to `init.monkey` and place it in your shell's
+// configuration directory.
+//
+// - On Linux: ~/.config/exshell/init.monkey
+// - On Windows: %APPDATA%/ExShell/init.monkey
+//
+
+let greeting = "👋 Welcome back! Your custom init script has been loaded.";
+
+// Example: A function to create a personalized greeting.
+let greet = fn(name) {
+  "Hello, " + name + "! Ready to write some Monkey code?";
+};
+
+// You could even redefine the prompt!
+// The shell doesn't use this yet, but it shows what's possible.
+let prompt = "🚀> ";
+
+// Print the welcome message when the shell starts.
+puts(greeting);
