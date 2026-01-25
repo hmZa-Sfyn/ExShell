@@ -15,13 +15,15 @@ import (
 	"github.com/chzyer/readline"
 )
 
+const commandPlaceholder = "{users_commands!}"
+
 // Run starts the main shell loop.
 // It uses a powerful readline library and a stateful, embedded Monkey interpreter.
 func Run() {
 	// --- Readline and History Setup ---
 	configDir, err := config.GetConfigDir()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Warning: could not create config directory for history: %v\n", err)
+		fmt.Fprintf(os.Stderr, "Warning: could not create config directory: %v\n", err)
 	}
 	historyFile := ""
 	if configDir != "" {
@@ -40,23 +42,38 @@ func Run() {
 	}
 	defer rl.Close()
 
-	// --- Stateful Interpreter and Startup Script ---
-	// Create a single, persistent Monkey environment for the entire session.
+	// --- Stateful Interpreter and Startup Scripts ---
 	executor := monkey.NewExecutor()
+	commandTemplate := commandPlaceholder // Default template
 
-	// Look for and run the user's startup script.
 	if configDir != "" {
+		// 1. Run the one-time startup script (`init.monkey`)
 		initScriptPath := filepath.Join(configDir, "init.monkey")
 		if _, err := os.Stat(initScriptPath); err == nil {
-			// The init.monkey file exists, so let's execute it.
 			content, readErr := os.ReadFile(initScriptPath)
 			if readErr != nil {
 				fmt.Fprintf(os.Stderr, "Error reading startup script %s: %v\n", initScriptPath, readErr)
 			} else {
-				// Execute the script and print any output it generates (e.g., welcome messages).
 				output, _ := executor.Execute(string(content))
 				if output != "" {
 					fmt.Println(output)
+				}
+			}
+		}
+
+		// 2. Load the command template file (`command_template.monkey`)
+	templatePath := filepath.Join(configDir, "command_template.monkey")
+		if _, err := os.Stat(templatePath); err == nil {
+			content, readErr := os.ReadFile(templatePath)
+			if readErr != nil {
+				fmt.Fprintf(os.Stderr, "Error reading command template %s: %v\n", templatePath, readErr)
+			} else {
+				// Ensure the placeholder exists in the template
+				if strings.Contains(string(content), commandPlaceholder) {
+					commandTemplate = string(content)
+					fmt.Println("Loaded command template.")
+				} else {
+					fmt.Fprintf(os.Stderr, "Warning: command template file does not contain `%s`. It will not be used.\n", commandPlaceholder)
 				}
 			}
 		}
@@ -81,15 +98,15 @@ func Run() {
 			continue
 		}
 
-		// Execute the command using the PERSISTENT Monkey interpreter.
-		output, err := executor.Execute(line)
-		if err != nil {
-			// This error is from our Go code, not the Monkey interpreter itself.
-			// It's unlikely to happen but we log it just in case.
-			fmt.Fprintf(os.Stderr, "[DEBUG] Go execution error: %v\n", err)
+		// Inject the user's command into the template
+		finalCode := strings.Replace(commandTemplate, commandPlaceholder, line, 1)
+
+		// Execute the final code using the PERSISTENT Monkey interpreter.
+		output, execErr := executor.Execute(finalCode)
+		if execErr != nil {
+			fmt.Fprintf(os.Stderr, "[DEBUG] Go execution error: %v\n", execErr)
 		}
 
-		// The output from the interpreter contains both results and errors, so we always print it.
 		if output != "" {
 			fmt.Println(output)
 		}

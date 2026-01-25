@@ -1,0 +1,28 @@
+// This is the ExShell Command Template.
+//
+// If you rename this file to `command_template.monkey` and place it in your
+// config directory (e.g., ~/.config/exshell/), the code you type in the
+// shell will be injected in place of `{users_commands!}` before being run.
+//
+// WARNING: This file is executed ON EVERY command.
+// For defining functions or variables for your session, use the `init.monkey`
+// startup script instead. This template file is best for tasks that need to
+// wrap every execution, like timing or logging.
+//
+// --- EXAMPLE ---
+// If this file contains:
+//   puts("--- Start ---");
+//   {users_commands!}
+//   puts("--- End ---");
+//
+// And you type this in the shell:
+//   let x = 10;
+//
+// The interpreter will actually run:
+//   puts("--- Start ---");
+//   let x = 10;
+//   puts("--- End ---");
+//
+
+// The default behavior is just to run the user's command.
+{users_commands!}
